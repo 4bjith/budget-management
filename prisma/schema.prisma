@@ -1,0 +1,259 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum AccountType {
+  BANK
+  EMI_RESERVE
+  SAVINGS
+  CASH
+  CREDIT_CARD
+  WALLET
+}
+
+enum CategoryKind {
+  INCOME
+  EXPENSE
+}
+
+enum TransactionType {
+  CREDIT
+  DEBIT
+  TRANSFER
+}
+
+enum SpendingType {
+  NEED
+  WANT
+  EMI
+  BILL
+  SAVING
+  INCOME
+}
+
+enum ObligationKind {
+  EMI
+  BILL
+  SUBSCRIPTION
+}
+
+enum ObligationStatus {
+  UPCOMING
+  RESERVED
+  PAID
+  OVERDUE
+}
+
+model User {
+  id               String   @id @default(cuid())
+  email            String   @unique
+  name             String
+  passwordHash     String
+  currency         String   @default("INR")
+  monthlySalary    Decimal  @default(0) @db.Decimal(12, 2)
+  salaryDay        Int      @default(4)
+  savingsTargetPct Int      @default(20)
+  wantsCapPct      Int      @default(20)
+  onboardingDone   Boolean  @default(false)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  accounts           Account[]
+  categories         Category[]
+  transactions       Transaction[]
+  obligations        Obligation[]
+  obligationPayments ObligationPayment[]
+  budgets            Budget[]
+  savingsGoals       SavingsGoal[]
+  cycleAllocations   CycleAllocation[]
+}
+
+model Account {
+  id             String      @id @default(cuid())
+  userId         String
+  name           String
+  type           AccountType @default(BANK)
+  balance        Decimal     @default(0) @db.Decimal(12, 2)
+  isEmiProtected Boolean     @default(false)
+  isDefault      Boolean     @default(false)
+  color          String      @default("#0f766e")
+  archived       Boolean     @default(false)
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  user                 User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions         Transaction[] @relation("SourceAccount")
+  incomingTransactions Transaction[] @relation("DestinationAccount")
+  obligations          Obligation[]
+
+  @@index([userId, archived])
+}
+
+model Category {
+  id                  String       @id @default(cuid())
+  userId              String
+  name                String
+  kind                CategoryKind
+  defaultSpendingType SpendingType @default(NEED)
+  icon                String       @default("tag")
+  color               String       @default("#64748b")
+  isSystem            Boolean      @default(false)
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+  obligations  Obligation[]
+  budgets      Budget[]
+
+  @@unique([userId, name, kind])
+  @@index([userId, kind])
+}
+
+model Transaction {
+  id            String          @id @default(cuid())
+  userId        String
+  accountId     String
+  toAccountId   String?
+  categoryId    String?
+  obligationId  String?
+  savingsGoalId String?
+  type          TransactionType
+  spendingType  SpendingType
+  amount        Decimal         @db.Decimal(12, 2)
+  title         String
+  notes         String?
+  date          DateTime        @default(now())
+  cycleKey      String
+  isImpulse     Boolean         @default(false)
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account           Account            @relation("SourceAccount", fields: [accountId], references: [id], onDelete: Restrict)
+  toAccount         Account?           @relation("DestinationAccount", fields: [toAccountId], references: [id], onDelete: Restrict)
+  category          Category?          @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  obligation        Obligation?        @relation(fields: [obligationId], references: [id], onDelete: SetNull)
+  savingsGoal       SavingsGoal?       @relation(fields: [savingsGoalId], references: [id], onDelete: SetNull)
+  obligationPayment ObligationPayment?
+
+  @@index([userId, date])
+  @@index([userId, cycleKey])
+  @@index([userId, type])
+  @@index([userId, spendingType])
+}
+
+model Obligation {
+  id                    String         @id @default(cuid())
+  userId                String
+  name                  String
+  kind                  ObligationKind @default(EMI)
+  amount                Decimal        @db.Decimal(12, 2)
+  dueDay                Int
+  accountId             String?
+  categoryId            String?
+  autoDebit             Boolean        @default(true)
+  lender                String?
+  bounceFeeEstimate     Decimal        @default(500) @db.Decimal(12, 2)
+  remainingTenureMonths Int?
+  isActive              Boolean        @default(true)
+  notes                 String?
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
+
+  user         User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account      Account?            @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  category     Category?           @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  payments     ObligationPayment[]
+  transactions Transaction[]
+
+  @@index([userId, isActive, dueDay])
+}
+
+model ObligationPayment {
+  id            String           @id @default(cuid())
+  userId        String
+  obligationId  String
+  cycleKey      String
+  dueDate       DateTime
+  amountDue     Decimal          @db.Decimal(12, 2)
+  amountPaid    Decimal          @default(0) @db.Decimal(12, 2)
+  status        ObligationStatus @default(UPCOMING)
+  reservedAt    DateTime?
+  paidAt        DateTime?
+  transactionId String?          @unique
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  obligation  Obligation   @relation(fields: [obligationId], references: [id], onDelete: Cascade)
+  transaction Transaction? @relation(fields: [transactionId], references: [id], onDelete: SetNull)
+
+  @@unique([obligationId, cycleKey])
+  @@index([userId, cycleKey, status])
+}
+
+model Budget {
+  id           String   @id @default(cuid())
+  userId       String
+  categoryId   String
+  monthlyLimit Decimal  @db.Decimal(12, 2)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, categoryId])
+  @@index([userId])
+}
+
+model SavingsGoal {
+  id            String    @id @default(cuid())
+  userId        String
+  name          String
+  description   String?
+  targetAmount  Decimal   @db.Decimal(12, 2)
+  currentAmount Decimal   @default(0) @db.Decimal(12, 2)
+  monthlyTarget Decimal   @default(0) @db.Decimal(12, 2)
+  targetDate    DateTime?
+  priority      Int       @default(1)
+  isEmiBuffer   Boolean   @default(false)
+  color         String    @default("#059669")
+  completed     Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+
+  @@index([userId, completed])
+}
+
+model CycleAllocation {
+  id            String   @id @default(cuid())
+  userId        String
+  cycleKey      String
+  salaryAmount  Decimal  @db.Decimal(12, 2)
+  emiReserve    Decimal  @db.Decimal(12, 2)
+  billsReserve  Decimal  @db.Decimal(12, 2)
+  savingsTarget Decimal  @db.Decimal(12, 2)
+  needsBudget   Decimal  @db.Decimal(12, 2)
+  wantsBudget   Decimal  @db.Decimal(12, 2)
+  allocatedAt   DateTime @default(now())
+  notes         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, cycleKey])
+  @@index([userId])
+}
+
