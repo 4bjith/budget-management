@@ -365,7 +365,7 @@ export default function SettingsPage() {
                 </h2>
               </div>
               <p className="text-xs leading-relaxed text-neutral-400">
-                Kosh&apos;s REST API supports CORS for{" "}
+                Kaval&apos;s REST API supports CORS for{" "}
                 <code className="font-mono text-white">capacitor://localhost</code>{" "}
                 and authenticates via{" "}
                 <code className="font-mono text-white">Authorization: Bearer</code>.

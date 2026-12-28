@@ -4,7 +4,47 @@ import React from "react";
 import { Loader2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-/** Minimalist geometric Kosh brand mark (vault/bracket monogram in monochrome) */
+/** Bespoke Kaval emblem: payday anchor pillar, sentinel chevron, and protected EMI core */
+export function KavalMark({
+  inverted = false,
+  className,
+}: {
+  inverted?: boolean;
+  className?: string;
+}) {
+  const bg = inverted ? "#ffffff" : "#0a0a0a";
+  const fg = inverted ? "#0a0a0a" : "#ffffff";
+
+  return (
+    <svg
+      viewBox="0 0 48 48"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      className={cn("h-9 w-9 shrink-0", className)}
+      aria-hidden="true"
+    >
+      <rect
+        width="48"
+        height="48"
+        rx="13"
+        fill={bg}
+        stroke={inverted ? "rgba(255,255,255,0.2)" : "#0a0a0a"}
+        strokeWidth="1"
+      />
+      <rect x="11.2" y="11" width="5.6" height="26" rx="2.8" fill={fg} />
+      <path
+        d="M33.7 13.8L23.4 23.2C22.9 23.6 22.9 24.4 23.4 24.8L33.7 34.2"
+        stroke={fg}
+        strokeWidth="5.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx="33.9" cy="24" r="3.15" fill={fg} />
+    </svg>
+  );
+}
+
+/** Minimalist geometric Kaval brand mark and wordmark in monochrome */
 export function BrandMark({
   inverted = false,
   size = "md",
@@ -15,31 +55,13 @@ export function BrandMark({
   showSubtitle?: boolean;
 }) {
   const box =
-    size === "sm"
-      ? "h-8 w-8 rounded-lg"
-      : size === "lg"
-      ? "h-11 w-11 rounded-2xl"
-      : "h-9 w-9 rounded-xl";
+    size === "sm" ? "h-8 w-8" : size === "lg" ? "h-11 w-11" : "h-9 w-9";
   const text =
-    size === "sm"
-      ? "text-xl"
-      : size === "lg"
-      ? "text-3xl"
-      : "text-2xl";
+    size === "sm" ? "text-xl" : size === "lg" ? "text-3xl" : "text-2xl";
 
   return (
     <div className="inline-flex items-center gap-2.5">
-      <div
-        className={cn(
-          "flex shrink-0 items-center justify-center border font-display leading-none tracking-tight",
-          box,
-          inverted
-            ? "border-white/20 bg-white text-neutral-950"
-            : "border-neutral-950 bg-neutral-950 text-white"
-        )}
-      >
-        <span className="text-[1.15rem] italic">K</span>
-      </div>
+      <KavalMark inverted={inverted} className={box} />
       <div className="leading-none">
         <p
           className={cn(
@@ -48,7 +70,7 @@ export function BrandMark({
             inverted ? "text-white" : "text-neutral-950"
           )}
         >
-          Kosh
+          Kaval
         </p>
         {showSubtitle && (
           <p

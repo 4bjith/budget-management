@@ -8,6 +8,7 @@ import {
   Smartphone,
   TrendingDown,
 } from "lucide-react";
+import { BrandMark } from "@/components/ui";
 import { getAuthSession } from "@/lib/auth";
 
 export default async function HomePage() {
@@ -20,19 +21,9 @@ export default async function HomePage() {
     <div className="min-h-screen bg-neutral-50 text-neutral-950">
       <header className="sticky top-0 z-20 border-b border-neutral-200/80 bg-white/90 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-          <div className="inline-flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-neutral-950 font-display text-lg italic text-white">
-              K
-            </div>
-            <div className="leading-none">
-              <p className="font-display text-2xl tracking-tight leading-none">
-                Kosh
-              </p>
-              <p className="mt-0.5 text-[9px] font-semibold uppercase tracking-[0.2em] text-neutral-500">
-                Salary Vault
-              </p>
-            </div>
-          </div>
+          <Link href="/" className="active:opacity-70">
+            <BrandMark showSubtitle />
+          </Link>
 
           <div className="flex items-center gap-2">
             <Link
@@ -68,7 +59,7 @@ export default async function HomePage() {
             </h1>
 
             <p className="mt-5 max-w-lg text-sm leading-relaxed text-neutral-600 sm:text-base">
-              A quiet, high-discipline treasury for mobile browsers. Kosh anchors
+              A quiet, high-discipline treasury for mobile browsers. Kaval anchors
               every month to your <span className="font-mono font-semibold text-neutral-950">4th</span>{" "}
               salary date, reserves next month&apos;s{" "}
               <span className="font-mono font-semibold text-neutral-950">2nd</span>{" "}
@@ -88,7 +79,7 @@ export default async function HomePage() {
                 href="/login"
                 className="inline-flex h-12 items-center justify-center rounded-2xl border border-neutral-300 bg-white px-7 text-xs font-semibold uppercase tracking-[0.1em] text-neutral-900 transition-all hover:border-neutral-950 active:scale-[0.98]"
               >
-                Sign in to Kosh
+                Sign in to Kaval
               </Link>
             </div>
           </div>
