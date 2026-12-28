@@ -182,7 +182,7 @@ export function AppShell({
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold">{userName}</p>
                   <p className="text-[10px] uppercase tracking-[0.14em] text-neutral-400">
-                    Kosh Member
+                    Kaval Member
                   </p>
                 </div>
               </div>

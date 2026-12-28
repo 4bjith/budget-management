@@ -342,7 +342,7 @@ export default function OnboardingPage() {
                     className="flex-1"
                     loading={loading}
                   >
-                    Enter Kosh
+                    Enter Kaval
                   </Button>
                 </div>
               </div>

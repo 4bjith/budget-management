@@ -1,6 +1,6 @@
-# PayGuard — Salary & EMI Shield
+# Kaval — Salary & EMI Vault
 
-A full-stack **Next.js 15 (App Router)** money management application and REST API provider built specifically to solve the **4th-of-month salary vs. 2nd-of-month EMI mismatch**, stop uncontrolled spending, and prevent month-end shortfalls and bounce charges.
+> *Kaval* ("watch / guard / safekeeping") is a full-stack **Next.js 15 (App Router)** money management application and REST API provider built specifically to solve the **4th-of-month salary vs. 2nd-of-month EMI mismatch**, stop uncontrolled spending, and prevent month-end shortfalls and bounce charges.
 
 Built with **PostgreSQL (Supabase) + Prisma ORM**, **INR (₹)** formatting, **JWT cookie + Bearer token auth**, and **CORS support** so a Capacitor mobile app can consume the exact same Next.js API later.
 

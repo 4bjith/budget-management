@@ -46,7 +46,7 @@ body {
 }
 
 /* Smooth micro-interactions */
-@keyframes kosh-fade-in {
+@keyframes kaval-fade-in {
   from {
     opacity: 0;
   }
@@ -55,7 +55,7 @@ body {
   }
 }
 
-@keyframes kosh-sheet-up {
+@keyframes kaval-sheet-up {
   from {
     opacity: 0;
     transform: translateY(20px);
@@ -66,7 +66,7 @@ body {
   }
 }
 
-@keyframes kosh-rise {
+@keyframes kaval-rise {
   from {
     opacity: 0;
     transform: translateY(8px);
@@ -77,7 +77,7 @@ body {
   }
 }
 
-@keyframes kosh-toast-in {
+@keyframes kaval-toast-in {
   from {
     opacity: 0;
     transform: translateY(12px) scale(0.96);
@@ -89,19 +89,19 @@ body {
 }
 
 .animate-fade-in {
-  animation: kosh-fade-in 180ms ease-out;
+  animation: kaval-fade-in 180ms ease-out;
 }
 
 .animate-sheet-up {
-  animation: kosh-sheet-up 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: kaval-sheet-up 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .animate-rise {
-  animation: kosh-rise 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: kaval-rise 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .animate-toast-in {
-  animation: kosh-toast-in 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: kaval-toast-in 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* Subtle diagonal stripe pattern for reserved/locked vaults */

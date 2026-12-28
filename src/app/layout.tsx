@@ -24,13 +24,13 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Kosh — Salary & EMI Vault",
+  title: "Kaval — Salary & EMI Vault",
   description:
-    "Monochrome personal treasury built to protect your 2nd-of-month EMIs before spending starts.",
+    "Quiet personal treasury built to guard your 2nd-of-month EMIs before spending starts.",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "Kosh",
+    title: "Kaval",
   },
 };
 

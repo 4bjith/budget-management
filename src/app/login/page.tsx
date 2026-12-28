@@ -89,7 +89,7 @@ export default function LoginPage() {
         </form>
 
         <p className="mt-6 text-center text-xs text-neutral-500">
-          New to Kosh?{" "}
+          New to Kaval?{" "}
           <Link
             href="/register"
             className="font-semibold text-neutral-950 underline underline-offset-4"
