@@ -25,6 +25,7 @@ const jetbrainsMono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   title: "Kaval — Salary & EMI Vault",
+  applicationName: "Kaval",
   description:
     "Quiet personal treasury built to guard your 2nd-of-month EMIs before spending starts.",
   appleWebApp: {
