@@ -9,10 +9,12 @@ import {
   ArrowRight,
   ArrowUpRight,
   CalendarClock,
+  CalendarDays,
   Check,
   ChevronLeft,
   ChevronRight,
   Lock,
+  PiggyBank,
   Plus,
   ShieldAlert,
   ShieldCheck,
@@ -22,6 +24,7 @@ import {
 } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
 import { shiftCycleKey } from "@/lib/cycle";
+import type { DailyPoolDay } from "@/lib/daily-pool";
 import type { CycleSnapshot } from "@/lib/finance-engine";
 import { formatDateShort, formatDayMonth, formatINR, ordinal } from "@/lib/utils";
 import { AppShell } from "@/components/AppShell";
@@ -36,7 +39,42 @@ import {
   ProgressBar,
 } from "@/components/ui";
 
+interface DashboardDailyStripItem {
+  dateKey: string;
+  dayOfMonth: number;
+  weekdayShort: string;
+  shortLabel: string;
+  phase: "past" | "today" | "future";
+  spendLimit: number;
+  variableSpent: number;
+  spendRemaining: number;
+  spendStatus: string;
+  saveTarget: number;
+  savedActual: number;
+  potentialSave: number;
+  saveStatus: string;
+  hasEmiDue: boolean;
+}
+
 interface DashboardPayload extends CycleSnapshot {
+  dailyPool?: {
+    cycleStatus: "active" | "past" | "future";
+    todayDateKey: string;
+    daysElapsed?: number;
+    daysRemaining?: number;
+    baselineDailySpend: number;
+    baselineDailySave: number;
+    avgDailySpend: number;
+    avgDailySave: number;
+    daysUnderLimit: number;
+    daysOverLimit: number;
+    daysSavingsMet: number;
+    tomorrowSpendLimit: number | null;
+    tomorrowSaveTarget: number | null;
+    projectedExtraSavings: number;
+    today: DailyPoolDay | null;
+    strip: DashboardDailyStripItem[];
+  };
   recentTransactions: {
     id: string;
     title: string;
@@ -73,7 +111,15 @@ export default function DashboardPage() {
   const loadDashboard = useCallback(async (targetCycle?: string) => {
     setError(null);
     try {
-      const qs = targetCycle ? `?cycle=${encodeURIComponent(targetCycle)}` : "";
+      const params = new URLSearchParams();
+      if (targetCycle) params.set("cycle", targetCycle);
+      try {
+        const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        if (tz) params.set("tz", tz);
+      } catch {
+        // Fallback to server default timezone
+      }
+      const qs = params.toString() ? `?${params.toString()}` : "";
       const res = await apiFetch<DashboardPayload>(`/api/dashboard${qs}`);
       setData(res.data);
     } catch (err) {
@@ -151,6 +197,10 @@ export default function DashboardPage() {
     cashflow.wantsCapAmount > 0
       ? Math.round((cashflow.wantsSpent / cashflow.wantsCapAmount) * 100)
       : 0;
+  const displayDaysRemaining =
+    data.dailyPool?.daysRemaining ?? cycle.daysRemaining;
+  const displayDailyAllowance =
+    data.dailyPool?.today?.spendLimit ?? cashflow.safeDailySpend;
 
   return (
     <AppShell onQuickAdd={() => setQuickAddOpen(true)} userName={user.name}>
@@ -159,7 +209,7 @@ export default function DashboardPage() {
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-neutral-400">
             {ordinal(cycle.salaryDay)} Payday ·{" "}
-            {cycle.daysRemaining}d left until{" "}
+            {displayDaysRemaining}d left until{" "}
             {formatDayMonth(cycle.nextSalaryDate)}
           </p>
           <h1 className="font-display mt-0.5 text-3xl leading-[1.05] tracking-tight text-neutral-950 sm:text-4xl">
@@ -250,7 +300,7 @@ export default function DashboardPage() {
               <p className="mt-2.5 text-xs text-neutral-400">
                 Daily allowance:{" "}
                 <span className="font-money font-semibold text-white">
-                  {formatINR(cashflow.safeDailySpend, { currency })}/day
+                  {formatINR(displayDailyAllowance, { currency })}/day
                 </span>
                 {cashflow.currentDailyBurn > 0 && (
                   <span className="ml-2 text-neutral-500">
@@ -384,6 +434,186 @@ export default function DashboardPage() {
           </Card>
         </div>
       </div>
+
+      {/* Day-Wise Spend & Save Pool Card */}
+      {data.dailyPool && (
+        <Card className="animate-rise mb-6 p-5">
+          <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-neutral-200 bg-neutral-50 text-neutral-950">
+                <CalendarDays className="h-4 w-4" />
+              </div>
+              <div>
+                <h2 className="font-display text-2xl leading-none tracking-tight text-neutral-950">
+                  Day-Wise Spend Pool
+                </h2>
+                <p className="mt-1 text-xs text-neutral-500">
+                  Daily spending allowance &amp; how much you can save per day.
+                </p>
+              </div>
+            </div>
+            <Link href="/daily-pool">
+              <Button size="sm" variant="outline">
+                Full Breakdown
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Button>
+            </Link>
+          </div>
+
+          <div className="mb-4 grid gap-3 sm:grid-cols-2">
+            {/* Spend Today */}
+            <div className="rounded-2xl border border-neutral-200 bg-neutral-50 p-4">
+              <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.14em] text-neutral-500">
+                <span>
+                  {data.dailyPool.today
+                    ? `Can Spend Today (${data.dailyPool.today.shortLabel})`
+                    : "Avg Daily Spend"}
+                </span>
+                <Wallet className="h-3.5 w-3.5 text-neutral-950" />
+              </div>
+              <p className="font-money mt-2 text-2xl font-bold text-neutral-950">
+                {data.dailyPool.today
+                  ? formatINR(Math.max(0, data.dailyPool.today.spendRemaining), {
+                      currency,
+                    })
+                  : formatINR(data.dailyPool.avgDailySpend, { currency })}
+              </p>
+              {data.dailyPool.today ? (
+                <div className="mt-2">
+                  <ProgressBar
+                    pct={
+                      data.dailyPool.today.spendLimit > 0
+                        ? Math.round(
+                            (data.dailyPool.today.variableSpent /
+                              data.dailyPool.today.spendLimit) *
+                              100
+                          )
+                        : data.dailyPool.today.variableSpent > 0
+                        ? 100
+                        : 0
+                    }
+                  />
+                  <p className="mt-1.5 text-[11px] text-neutral-600">
+                    Spent{" "}
+                    <span className="font-money font-semibold text-neutral-950">
+                      {formatINR(data.dailyPool.today.variableSpent, {
+                        currency,
+                      })}
+                    </span>{" "}
+                    of {formatINR(data.dailyPool.today.spendLimit, { currency })}{" "}
+                    limit
+                    {data.dailyPool.today.spendRemaining < 0 && (
+                      <span className="ml-1 font-semibold text-neutral-950">
+                        (over by{" "}
+                        {formatINR(
+                          Math.abs(data.dailyPool.today.spendRemaining),
+                          { currency }
+                        )}
+                        )
+                      </span>
+                    )}
+                  </p>
+                </div>
+              ) : (
+                <p className="mt-1 text-[11px] text-neutral-500">
+                  Baseline {formatINR(data.dailyPool.baselineDailySpend, { currency })}
+                  /day
+                </p>
+              )}
+            </div>
+
+            {/* Save Today */}
+            <div className="pattern-diagonal-light rounded-2xl border border-neutral-300 bg-white p-4">
+              <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.14em] text-neutral-500">
+                <span>
+                  {data.dailyPool.today ? "Can Save Today" : "Daily Save Pace"}
+                </span>
+                <PiggyBank className="h-3.5 w-3.5 text-neutral-950" />
+              </div>
+              <p className="font-money mt-2 text-2xl font-bold text-neutral-950">
+                {data.dailyPool.today
+                  ? formatINR(data.dailyPool.today.potentialSave, { currency })
+                  : formatINR(data.dailyPool.baselineDailySave, { currency })}
+              </p>
+              {data.dailyPool.today ? (
+                <p className="mt-1.5 text-[11px] text-neutral-600">
+                  Goal{" "}
+                  <span className="font-money font-semibold text-neutral-950">
+                    {formatINR(data.dailyPool.today.saveRemaining, { currency })}
+                  </span>{" "}
+                  + unspent surplus{" "}
+                  <span className="font-money font-semibold text-neutral-950">
+                    {formatINR(data.dailyPool.today.bonusSaveable, { currency })}
+                  </span>
+                </p>
+              ) : (
+                <p className="mt-1 text-[11px] text-neutral-500">
+                  Avg saved {formatINR(data.dailyPool.avgDailySave, { currency })}
+                  /day
+                </p>
+              )}
+            </div>
+          </div>
+
+          {/* 7-Day Rolling Strip */}
+          {data.dailyPool.strip.length > 0 && (
+            <div className="no-scrollbar grid grid-flow-col auto-cols-[minmax(82px,1fr)] gap-2 overflow-x-auto pb-1 sm:grid-flow-row sm:grid-cols-7">
+              {data.dailyPool.strip.map((d) => {
+                const isToday = d.phase === "today";
+                const isOver = d.spendStatus === "over";
+                return (
+                  <Link
+                    key={d.dateKey}
+                    href="/daily-pool"
+                    className={`flex flex-col rounded-xl border p-2.5 text-center transition-all hover:border-neutral-950 active:scale-[0.98] ${
+                      isToday
+                        ? "border-neutral-950 bg-neutral-950 text-white"
+                        : isOver
+                        ? "border-neutral-400 bg-neutral-100 text-neutral-950"
+                        : d.phase === "future"
+                        ? "border-dashed border-neutral-300 bg-white text-neutral-700"
+                        : "border-neutral-200 bg-white text-neutral-950"
+                    }`}
+                  >
+                    <span
+                      className={`text-[9px] font-semibold uppercase tracking-wider ${
+                        isToday ? "text-neutral-400" : "text-neutral-400"
+                      }`}
+                    >
+                      {d.weekdayShort}
+                    </span>
+                    <span className="font-mono mt-0.5 text-sm font-bold leading-none">
+                      {d.dayOfMonth}
+                    </span>
+                    <span
+                      className={`font-money mt-2 text-[10px] font-semibold ${
+                        isToday ? "text-white" : "text-neutral-900"
+                      }`}
+                    >
+                      {d.phase === "future"
+                        ? formatINR(d.spendLimit, { currency })
+                        : formatINR(d.variableSpent, { currency })}
+                    </span>
+                    <span
+                      className={`mt-0.5 text-[9px] ${
+                        isToday ? "text-neutral-300" : "text-neutral-500"
+                      }`}
+                    >
+                      {isToday
+                        ? "Today"
+                        : d.phase === "future"
+                        ? "limit"
+                        : isOver
+                        ? "over"
+                        : "spent"}
+                    </span>
+                  </Link>
+                );
+              })}
+            </div>
+          )}
+        </Card>
+      )}
 
       {/* Obligations + Budget Watch */}
       <div className="grid gap-5 lg:grid-cols-12">
@@ -673,8 +903,8 @@ export default function DashboardPage() {
         onClose={() => setQuickAddOpen(false)}
         onSaved={() => loadDashboard(cycle.cycleKey)}
         safeToSpendPool={cashflow.safeToSpendPool}
-        safeDailySpend={cashflow.safeDailySpend}
-        daysRemaining={cycle.daysRemaining}
+        safeDailySpend={displayDailyAllowance}
+        daysRemaining={displayDaysRemaining}
         unpaidEmiAmount={protection.unpaidEmiAmount}
         totalLiquid={balances.totalLiquid}
       />

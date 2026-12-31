@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { fail, handleApiError, ok } from "@/lib/api-response";
 import { getAuthSession } from "@/lib/auth";
 import { handleCorsPreflight } from "@/lib/cors";
+import { buildDailyPool } from "@/lib/daily-pool";
 import { buildCycleSnapshot } from "@/lib/finance-engine";
 import { toNumber } from "@/lib/utils";
 
@@ -20,9 +21,10 @@ export async function GET(request: NextRequest) {
     }
 
     const cycleKey = request.nextUrl.searchParams.get("cycle") ?? undefined;
+    const timeZone = request.nextUrl.searchParams.get("tz");
     const snapshot = await buildCycleSnapshot(session.userId, cycleKey);
 
-    const [recentTransactions, budgets, txByCategory, accounts] =
+    const [recentTransactions, cycleTransactions, budgets, txByCategory, accounts] =
       await Promise.all([
         prisma.transaction.findMany({
           where: { userId: session.userId },
@@ -33,6 +35,14 @@ export async function GET(request: NextRequest) {
           },
           orderBy: [{ date: "desc" }, { createdAt: "desc" }],
           take: 8,
+        }),
+        prisma.transaction.findMany({
+          where: { userId: session.userId, cycleKey: snapshot.cycle.cycleKey },
+          include: {
+            category: { select: { name: true } },
+            account: { select: { name: true } },
+          },
+          orderBy: [{ date: "desc" }, { createdAt: "desc" }],
         }),
         prisma.budget.findMany({
           where: { userId: session.userId },
@@ -55,6 +65,38 @@ export async function GET(request: NextRequest) {
           orderBy: [{ isDefault: "desc" }, { isEmiProtected: "desc" }, { createdAt: "asc" }],
         }),
       ]);
+
+    const fullPool = buildDailyPool({
+      snapshot,
+      transactions: cycleTransactions,
+      mode: "rollover",
+      timeZone,
+    });
+
+    // Pick a 7-day rolling window centered around today (or last 7 days for past / first 7 for future)
+    const todayIdx = fullPool.days.findIndex((d) => d.phase === "today");
+    let windowStart = 0;
+    if (todayIdx >= 0) {
+      windowStart = Math.max(0, Math.min(todayIdx - 3, fullPool.days.length - 7));
+    } else if (fullPool.cycleStatus === "past") {
+      windowStart = Math.max(0, fullPool.days.length - 7);
+    }
+    const strip = fullPool.days.slice(windowStart, windowStart + 7).map((d) => ({
+      dateKey: d.dateKey,
+      dayOfMonth: d.dayOfMonth,
+      weekdayShort: d.weekdayShort,
+      shortLabel: d.shortLabel,
+      phase: d.phase,
+      spendLimit: d.spendLimit,
+      variableSpent: d.variableSpent,
+      spendRemaining: d.spendRemaining,
+      spendStatus: d.spendStatus,
+      saveTarget: d.saveTarget,
+      savedActual: d.savedActual,
+      potentialSave: d.potentialSave,
+      saveStatus: d.saveStatus,
+      hasEmiDue: d.hasEmiDue,
+    }));
 
     const spentMap = new Map(
       txByCategory.map((row) => [row.categoryId, toNumber(row._sum.amount)])
@@ -80,6 +122,24 @@ export async function GET(request: NextRequest) {
     return ok(
       {
         ...snapshot,
+        dailyPool: {
+          cycleStatus: fullPool.cycleStatus,
+          todayDateKey: fullPool.todayDateKey,
+          daysElapsed: fullPool.daysElapsed,
+          daysRemaining: fullPool.daysRemaining,
+          baselineDailySpend: fullPool.baselineDailySpend,
+          baselineDailySave: fullPool.baselineDailySave,
+          avgDailySpend: fullPool.avgDailySpend,
+          avgDailySave: fullPool.avgDailySave,
+          daysUnderLimit: fullPool.daysUnderLimit,
+          daysOverLimit: fullPool.daysOverLimit,
+          daysSavingsMet: fullPool.daysSavingsMet,
+          tomorrowSpendLimit: fullPool.tomorrowSpendLimit,
+          tomorrowSaveTarget: fullPool.tomorrowSaveTarget,
+          projectedExtraSavings: fullPool.projectedExtraSavings,
+          today: fullPool.today,
+          strip,
+        },
         recentTransactions: recentTransactions.map((t) => ({
           ...t,
           amount: toNumber(t.amount),

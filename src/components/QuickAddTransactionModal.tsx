@@ -33,6 +33,11 @@ export function QuickAddTransactionModal({
   daysRemaining,
   unpaidEmiAmount,
   totalLiquid,
+  defaultDate,
+  defaultType,
+  defaultSpendingType,
+  defaultAmount,
+  defaultTitle,
 }: {
   open: boolean;
   onClose: () => void;
@@ -42,20 +47,27 @@ export function QuickAddTransactionModal({
   daysRemaining?: number;
   unpaidEmiAmount?: number;
   totalLiquid?: number;
+  defaultDate?: string;
+  defaultType?: "DEBIT" | "CREDIT" | "TRANSFER";
+  defaultSpendingType?: "NEED" | "WANT" | "EMI" | "BILL" | "SAVING";
+  defaultAmount?: string;
+  defaultTitle?: string;
 }) {
   const { toast } = useToast();
   const [accounts, setAccounts] = useState<SimpleAccount[]>([]);
   const [categories, setCategories] = useState<SimpleCategory[]>([]);
-  const [type, setType] = useState<"DEBIT" | "CREDIT" | "TRANSFER">("DEBIT");
-  const [amount, setAmount] = useState("");
-  const [title, setTitle] = useState("");
+  const [type, setType] = useState<"DEBIT" | "CREDIT" | "TRANSFER">(
+    defaultType ?? "DEBIT"
+  );
+  const [amount, setAmount] = useState(defaultAmount ?? "");
+  const [title, setTitle] = useState(defaultTitle ?? "");
   const [accountId, setAccountId] = useState("");
   const [toAccountId, setToAccountId] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [spendingType, setSpendingType] = useState<
     "NEED" | "WANT" | "EMI" | "BILL" | "SAVING"
-  >("WANT");
-  const [date, setDate] = useState(toInputDate(new Date()));
+  >(defaultSpendingType ?? "WANT");
+  const [date, setDate] = useState(defaultDate ?? toInputDate(new Date()));
   const [isImpulse, setIsImpulse] = useState(false);
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -64,6 +76,14 @@ export function QuickAddTransactionModal({
   useEffect(() => {
     if (!open) return;
     setError(null);
+    setDate(defaultDate ?? toInputDate(new Date()));
+    setType(defaultType ?? "DEBIT");
+    if (defaultSpendingType) setSpendingType(defaultSpendingType);
+    setAmount(defaultAmount ?? "");
+    setTitle(defaultTitle ?? "");
+    setIsImpulse(false);
+    setNotes("");
+    setCategoryId("");
     Promise.all([
       apiFetch<SimpleAccount[]>("/api/accounts"),
       apiFetch<SimpleCategory[]>("/api/categories"),
@@ -77,7 +97,7 @@ export function QuickAddTransactionModal({
         if (altAcc) setToAccountId(altAcc.id);
       })
       .catch((err) => setError(err.message));
-  }, [open]);
+  }, [open, defaultDate, defaultType, defaultSpendingType, defaultAmount, defaultTitle]);
 
   const filteredCategories = useMemo(() => {
     if (type === "TRANSFER") return [];
@@ -86,23 +106,41 @@ export function QuickAddTransactionModal({
   }, [categories, type]);
 
   useEffect(() => {
-    if (type === "TRANSFER") return;
+    if (!open || type === "TRANSFER") return;
     const match = filteredCategories.find((c) => c.id === categoryId);
-    if (!match && filteredCategories[0]) {
-      setCategoryId(filteredCategories[0].id);
+    if (!match && filteredCategories.length > 0) {
+      // Prefer a category matching defaultSpendingType when opening with an explicit bucket (e.g. SAVING)
+      const preferred =
+        type === "DEBIT" && defaultSpendingType
+          ? filteredCategories.find(
+              (c) => c.defaultSpendingType === defaultSpendingType
+            ) ?? filteredCategories[0]
+          : filteredCategories[0];
+      setCategoryId(preferred.id);
       if (
         type === "DEBIT" &&
-        filteredCategories[0].defaultSpendingType !== "INCOME"
+        !defaultSpendingType &&
+        preferred.defaultSpendingType !== "INCOME"
       ) {
-        setSpendingType(filteredCategories[0].defaultSpendingType);
+        setSpendingType(preferred.defaultSpendingType);
       }
     }
-  }, [type, filteredCategories, categoryId]);
+  }, [open, type, filteredCategories, categoryId, defaultSpendingType]);
 
   const numericAmount = Number(amount) || 0;
   const impact = useMemo(() => {
     if (type !== "DEBIT" || numericAmount <= 0) return null;
     if (safeToSpendPool === undefined || totalLiquid === undefined) return null;
+    // Saving debits reduce remainingSavingsTarget alongside totalLiquid; don't warn as overspending
+    if (spendingType === "SAVING") {
+      return {
+        isSaving: true,
+        newPool: safeToSpendPool,
+        newDaily: safeDailySpend ?? 0,
+        dipsIntoEmi: false,
+        exceedsDaily: false,
+      };
+    }
     const newPool = safeToSpendPool - numericAmount;
     const newDaily =
       daysRemaining && daysRemaining > 0 && newPool > 0
@@ -115,9 +153,16 @@ export function QuickAddTransactionModal({
       safeDailySpend !== undefined &&
       safeDailySpend > 0 &&
       numericAmount > safeDailySpend;
-    return { newPool, newDaily, dipsIntoEmi, exceedsDaily };
+    return {
+      isSaving: false,
+      newPool,
+      newDaily,
+      dipsIntoEmi,
+      exceedsDaily,
+    };
   }, [
     type,
+    spendingType,
     numericAmount,
     safeToSpendPool,
     safeDailySpend,
@@ -337,20 +382,33 @@ export function QuickAddTransactionModal({
               </div>
             </div>
 
-            <label className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl border border-dashed border-neutral-400 bg-neutral-50 px-3.5 py-2 text-xs text-neutral-800">
-              <input
-                type="checkbox"
-                checked={isImpulse}
-                onChange={(e) => setIsImpulse(e.target.checked)}
-                className="h-4 w-4 rounded border-neutral-400 accent-neutral-950"
-              />
-              Flag as impulse / unwanted spend
-            </label>
+            {(spendingType === "NEED" || spendingType === "WANT") && (
+              <label className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl border border-dashed border-neutral-400 bg-neutral-50 px-3.5 py-2 text-xs text-neutral-800">
+                <input
+                  type="checkbox"
+                  checked={isImpulse}
+                  onChange={(e) => setIsImpulse(e.target.checked)}
+                  className="h-4 w-4 rounded border-neutral-400 accent-neutral-950"
+                />
+                Flag as impulse / unwanted spend
+              </label>
+            )}
           </div>
         )}
 
-        {/* Monochrome Impulse Guard Live Preview */}
+        {/* Monochrome Impulse Guard / Savings Live Preview */}
+        {impact && impact.isSaving && (
+          <div className="rounded-2xl border border-neutral-200 bg-neutral-50 p-3.5 text-xs text-neutral-800">
+            <p className="font-semibold text-neutral-950">
+              Counts toward your daily &amp; cycle savings target.
+            </p>
+            <p className="mt-0.5 text-neutral-600">
+              Saving directly from your goal keeps your Safe-to-Spend allowance intact.
+            </p>
+          </div>
+        )}
         {impact &&
+          !impact.isSaving &&
           (spendingType === "WANT" ||
             impact.dipsIntoEmi ||
             impact.exceedsDaily) && (

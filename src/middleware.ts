@@ -5,6 +5,7 @@ const AUTH_COOKIE_NAME = "payguard_token";
 
 const PROTECTED_PREFIXES = [
   "/dashboard",
+  "/daily-pool",
   "/transactions",
   "/emis",
   "/budgets",
@@ -65,6 +66,7 @@ export async function middleware(request: NextRequest) {
 export const config = {
   matcher: [
     "/dashboard/:path*",
+    "/daily-pool/:path*",
     "/transactions/:path*",
     "/emis/:path*",
     "/budgets/:path*",

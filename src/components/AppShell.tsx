@@ -7,6 +7,7 @@ import {
   ArrowLeftRight,
   BarChart3,
   CalendarClock,
+  CalendarDays,
   Landmark,
   LayoutDashboard,
   LogOut,
@@ -23,6 +24,7 @@ import { BrandMark } from "./ui";
 
 const NAV_ITEMS = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
+  { href: "/daily-pool", label: "Daily Pool", icon: CalendarDays },
   { href: "/transactions", label: "Ledger", icon: ArrowLeftRight },
   { href: "/emis", label: "EMIs & Bills", icon: CalendarClock },
   { href: "/budgets", label: "Budgets", icon: Target },
